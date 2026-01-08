@@ -1,0 +1,2746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Culinary Nations Manager - Story Mode v2.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .story-card {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message-new {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .typewriter {
+            overflow: hidden;
+            border-right: 0.15em solid orange;
+            white-space: nowrap;
+            animation: typing 2s steps(40, end), blink-caret 0.75s step-end infinite;
+        }
+        @keyframes typing {
+            from { width: 0; }
+            to { width: 100%; }
+        }
+        @keyframes blink-caret {
+            from, to { border-color: transparent; }
+            50% { border-color: orange; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 min-h-screen text-white">
+    <div id="app"></div>
+
+    <script>
+        // ============================================
+        // GAME STATE & DATA
+        // ============================================
+        
+        const COUNTRIES = [
+            { name: 'France', flag: '🇫🇷', specialty: 'Classical Technique', rival: 'Italy' },
+            { name: 'Italy', flag: '🇮🇹', specialty: 'Pasta & Simplicity', rival: 'France' },
+            { name: 'Japan', flag: '🇯🇵', specialty: 'Precision & Umami', rival: 'China' },
+            { name: 'Spain', flag: '🇪🇸', specialty: 'Molecular Gastronomy', rival: 'France' },
+            { name: 'USA', flag: '🇺🇸', specialty: 'Innovation & Fusion', rival: 'France' },
+            { name: 'Mexico', flag: '🇲🇽', specialty: 'Bold Flavors', rival: 'USA' },
+            { name: 'China', flag: '🇨🇳', specialty: 'Wok & Balance', rival: 'Japan' },
+            { name: 'India', flag: '🇮🇳', specialty: 'Spices & Complexity', rival: 'China' },
+            { name: 'Thailand', flag: '🇹🇭', specialty: 'Sweet-Sour-Spicy', rival: 'Vietnam' },
+            { name: 'Peru', flag: '🇵🇪', specialty: 'Modern Peruvian', rival: 'Brazil' },
+            { name: 'Brazil', flag: '🇧🇷', specialty: 'Tropical Fusion', rival: 'Peru' },
+            { name: 'Australia', flag: '🇦🇺', specialty: 'Fresh & Local', rival: 'Japan' }
+        ];
+
+        const FIRST_NAMES = ['Alex', 'Jordan', 'Casey', 'Morgan', 'Riley', 'Avery', 'Quinn', 'Blake', 'Dakota', 'Sage', 'River', 'Phoenix', 'Rowan', 'Parker', 'Cameron', 'Taylor', 'Drew', 'Hayden', 'Skylar', 'Reese'];
+        const LAST_NAMES = ['Chen', 'Patel', 'Garcia', 'Müller', 'Silva', 'Kim', 'Novak', 'Kowalski', 'Rossi', 'Martin', 'Dubois', 'Santos', 'Yamamoto', 'Anderson', 'O\'Brien', 'Lindberg', 'Popov', 'Hassan', 'Ali', 'Nguyen'];
+
+        class CulinaryManager {
+            constructor() {
+                this.gameStarted = false;
+                this.selectedCountry = null;
+                this.manager = null;
+                this.month = 1;
+                this.year = 1;
+                this.week = 1;
+                this.money = 50000;
+                this.reputation = 50;
+                this.chefs = [];
+                this.teamMorale = 70;
+                this.medals = { gold: 0, silver: 0, bronze: 0 };
+                this.currentView = 'welcome';
+                this.availableChefs = [];
+                this.inbox = [];
+                this.unreadMessages = 0;
+                this.storyEvents = [];
+                this.activeStoryline = null;
+                this.managerProfile = null;
+                this.rivalCountry = null;
+                this.rivalManager = null;
+                this.seasonGoals = [];
+                this.achievements = [];
+                this.competitionHistory = [];
+                this.pressConferenceScheduled = false;
+                this.currentCompetition = null;
+                this.scheduledCompetitions = [];
+                this.registeredCompetitions = [];
+                this.trainingPrograms = [];
+                this.fundraisingCampaigns = [];
+                
+                // Story flags
+                this.storyFlags = {
+                    mentorIntroduced: false,
+                    rivalMet: false,
+                    firstWin: false,
+                    firstLoss: false,
+                    chefDrama: false,
+                    mediaScandal: false
+                };
+
+                // Season 1 storylines
+                this.storylines = {
+                    mentor: { active: false, progress: 0, completed: false },
+                    rivalry: { active: false, progress: 0, completed: false },
+                    underdog: { active: true, progress: 0, completed: false }
+                };
+            }
+
+            generateCompetitionSchedule() {
+                const schedule = [];
+                const competitionTypes = [
+                    { 
+                        name: 'Local Championship', 
+                        tier: 'Local', 
+                        months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+                        entryFee: 1000,
+                        prize: 5000,
+                        chefs: 2,
+                        unlocked: true
+                    },
+                    { 
+                        name: 'Regional Masters', 
+                        tier: 'Regional', 
+                        months: [3, 6, 9, 12],
+                        entryFee: 5000,
+                        prize: 25000,
+                        chefs: 3,
+                        unlocked: false
+                    },
+                    { 
+                        name: 'National Championship', 
+                        tier: 'National', 
+                        months: [5, 11],
+                        entryFee: 15000,
+                        prize: 100000,
+                        chefs: 4,
+                        unlocked: false
+                    }
+                ];
+
+                // Generate competitions for first 3 years (Season 1)
+                for (let year = 1; year <= 3; year++) {
+                    competitionTypes.forEach(type => {
+                        type.months.forEach(month => {
+                            schedule.push({
+                                id: `${type.tier}-${year}-${month}`,
+                                name: `${type.name} - Year ${year}`,
+                                tier: type.tier,
+                                month: month,
+                                year: year,
+                                entryFee: type.entryFee,
+                                prize: type.prize,
+                                chefsRequired: type.chefs,
+                                registered: false,
+                                completed: false,
+                                unlocked: type.unlocked,
+                                placement: null,
+                                medal: null
+                            });
+                        });
+                    });
+                }
+
+                return schedule.sort((a, b) => {
+                    if (a.year !== b.year) return a.year - b.year;
+                    return a.month - b.month;
+                });
+            }
+
+            startTrainingProgram(programType, targetChef = null) {
+                const programs = {
+                    'individual': {
+                        name: 'Individual Training',
+                        cost: 2000,
+                        duration: 4, // weeks
+                        skillGain: 5,
+                        description: 'Focus on one chef\'s skills'
+                    },
+                    'team': {
+                        name: 'Team Building Workshop',
+                        cost: 3500,
+                        duration: 2,
+                        moraleGain: 15,
+                        relationshipBoost: 10,
+                        description: 'Improve team chemistry'
+                    },
+                    'intensive': {
+                        name: 'Intensive Boot Camp',
+                        cost: 5000,
+                        duration: 8,
+                        skillGain: 10,
+                        moraleImpact: -5,
+                        description: 'Rigorous skill development'
+                    },
+                    'specialty': {
+                        name: 'Specialty Course',
+                        cost: 3000,
+                        duration: 6,
+                        specializationBoost: 15,
+                        description: 'Master a specific cuisine'
+                    }
+                };
+
+                const program = programs[programType];
+                if (!program) return;
+
+                if (this.money < program.cost) {
+                    alert('Not enough money for this training program!');
+                    return;
+                }
+
+                this.money -= program.cost;
+                
+                const training = {
+                    id: Date.now(),
+                    type: programType,
+                    ...program,
+                    targetChef: targetChef,
+                    startWeek: this.week,
+                    startMonth: this.month,
+                    startYear: this.year,
+                    weeksRemaining: program.duration
+                };
+
+                this.trainingPrograms.push(training);
+                
+                this.addInboxMessage(
+                    'Training Coordinator',
+                    `${program.name} Started`,
+                    `Training program has begun! Duration: ${program.duration} weeks.\n\nExpected results:\n${program.description}`,
+                    'personal',
+                    'normal'
+                );
+
+                this.render();
+            }
+
+            updateTrainingPrograms() {
+                this.trainingPrograms = this.trainingPrograms.filter(program => {
+                    program.weeksRemaining--;
+                    
+                    if (program.weeksRemaining <= 0) {
+                        // Apply training effects
+                        if (program.type === 'individual' && program.targetChef) {
+                            const chef = this.chefs.find(c => c.id === program.targetChef.id);
+                            if (chef) {
+                                chef.technical += program.skillGain;
+                                chef.creativity += program.skillGain;
+                                chef.speed += program.skillGain;
+                                chef.consistency += program.skillGain;
+                                chef.leadership += program.skillGain;
+                            }
+                        } else if (program.type === 'team') {
+                            this.teamMorale = Math.min(100, this.teamMorale + program.moraleGain);
+                            this.chefs.forEach(chef1 => {
+                                chef1.morale = Math.min(100, chef1.morale + program.moraleGain);
+                                this.chefs.forEach(chef2 => {
+                                    if (chef1.id !== chef2.id && chef1.relationships[chef2.id] !== undefined) {
+                                        chef1.relationships[chef2.id] = Math.min(100, chef1.relationships[chef2.id] + program.relationshipBoost);
+                                    }
+                                });
+                            });
+                        } else if (program.type === 'intensive') {
+                            this.chefs.forEach(chef => {
+                                chef.technical += program.skillGain;
+                                chef.creativity += program.skillGain;
+                                chef.speed += program.skillGain;
+                                chef.morale = Math.max(0, chef.morale + program.moraleImpact);
+                            });
+                        } else if (program.type === 'specialty' && program.targetChef) {
+                            const chef = this.chefs.find(c => c.id === program.targetChef.id);
+                            if (chef) {
+                                chef.technical += program.specializationBoost;
+                                chef.creativity += program.specializationBoost;
+                            }
+                        }
+
+                        this.addInboxMessage(
+                            'Training Coordinator',
+                            'Training Complete!',
+                            `${program.name} has finished. Your team has improved!`,
+                            'personal',
+                            'normal'
+                        );
+
+                        return false; // Remove completed program
+                    }
+                    return true; // Keep active program
+                });
+            }
+
+            startFundraising(campaignType) {
+                const campaigns = {
+                    'sponsorship': {
+                        name: 'Sponsorship Drive',
+                        baseCost: 500,
+                        duration: 4,
+                        potentialReturn: 8000,
+                        successRate: 0.7,
+                        description: 'Seek corporate sponsors'
+                    },
+                    'gala': {
+                        name: 'Charity Gala',
+                        baseCost: 2000,
+                        duration: 8,
+                        potentialReturn: 15000,
+                        successRate: 0.6,
+                        description: 'Host fundraising event'
+                    },
+                    'crowdfunding': {
+                        name: 'Crowdfunding Campaign',
+                        baseCost: 100,
+                        duration: 6,
+                        potentialReturn: 5000,
+                        successRate: 0.8,
+                        description: 'Online fundraising'
+                    },
+                    'merchandise': {
+                        name: 'Team Merchandise',
+                        baseCost: 1000,
+                        duration: 4,
+                        potentialReturn: 3000,
+                        successRate: 0.9,
+                        description: 'Sell team branded items'
+                    }
+                };
+
+                const campaign = campaigns[campaignType];
+                if (!campaign) return;
+
+                if (this.money < campaign.baseCost) {
+                    alert('Not enough money to start this campaign!');
+                    return;
+                }
+
+                this.money -= campaign.baseCost;
+
+                const fundraising = {
+                    id: Date.now(),
+                    type: campaignType,
+                    ...campaign,
+                    startWeek: this.week,
+                    weeksRemaining: campaign.duration,
+                    reputationBonus: this.reputation > 60 ? 1.2 : 1.0
+                };
+
+                this.fundraisingCampaigns.push(fundraising);
+
+                this.addInboxMessage(
+                    'Marketing Team',
+                    `${campaign.name} Launched`,
+                    `Campaign started! Initial cost: $${campaign.baseCost}\n\nPotential return: $${campaign.potentialReturn}\nDuration: ${campaign.duration} weeks`,
+                    'personal',
+                    'normal'
+                );
+
+                this.render();
+            }
+
+            updateFundraisingCampaigns() {
+                this.fundraisingCampaigns = this.fundraisingCampaigns.filter(campaign => {
+                    campaign.weeksRemaining--;
+                    
+                    if (campaign.weeksRemaining <= 0) {
+                        const success = Math.random() < (campaign.successRate * campaign.reputationBonus);
+                        
+                        if (success) {
+                            const earnings = Math.floor(campaign.potentialReturn * campaign.reputationBonus);
+                            this.money += earnings;
+                            this.reputation += 2;
+                            
+                            this.addInboxMessage(
+                                'Marketing Team',
+                                'Campaign Success!',
+                                `${campaign.name} was a huge success!\n\nEarned: $${earnings}\nReputation: +2`,
+                                'personal',
+                                'normal'
+                            );
+                        } else {
+                            const partialReturn = Math.floor(campaign.potentialReturn * 0.3);
+                            this.money += partialReturn;
+                            
+                            this.addInboxMessage(
+                                'Marketing Team',
+                                'Campaign Results',
+                                `${campaign.name} had mixed results.\n\nEarned: $${partialReturn}\n\nBetter luck next time!`,
+                                'personal',
+                                'normal'
+                            );
+                        }
+
+                        return false;
+                    }
+                    return true;
+                });
+            }
+
+            registerForCompetition(competition) {
+                if (competition.registered) {
+                    alert('Already registered for this competition!');
+                    return;
+                }
+
+                if (!competition.unlocked) {
+                    alert('This competition tier is locked. Win more medals to unlock!');
+                    return;
+                }
+
+                if (this.money < competition.entryFee) {
+                    alert('Not enough money for entry fee!');
+                    return;
+                }
+
+                if (this.chefs.length < competition.chefsRequired) {
+                    alert(`Need at least ${competition.chefsRequired} chefs to compete!`);
+                    return;
+                }
+
+                this.money -= competition.entryFee;
+                competition.registered = true;
+                this.registeredCompetitions.push(competition.id);
+
+                this.addInboxMessage(
+                    'Tournament Director',
+                    'Registration Confirmed',
+                    `You're registered for ${competition.name}!\n\nEntry Fee: $${competition.entryFee}\nRequired Chefs: ${competition.chefsRequired}\n\nGood luck!`,
+                    'federation',
+                    'normal'
+                );
+
+                this.render();
+            }
+
+            getThisMonthsCompetitions() {
+                return this.scheduledCompetitions.filter(comp => 
+                    comp.year === this.year && 
+                    comp.month === this.month && 
+                    comp.registered && 
+                    !comp.completed
+                );
+            }
+
+            simulateCompetition(competition, selectedChefs) {
+                if (selectedChefs.length < competition.chefsRequired) {
+                    alert(`You need to select ${competition.chefsRequired} chefs!`);
+                    return;
+                }
+
+                // Calculate performance
+                const avgSkill = selectedChefs.reduce((sum, chef) => {
+                    return sum + (chef.technical + chef.creativity + chef.speed + chef.consistency + chef.leadership) / 5;
+                }, 0) / selectedChefs.length;
+
+                const moraleMultiplier = this.teamMorale / 100;
+                const baseScore = 60 + Math.random() * 35;
+                const finalScore = baseScore * (avgSkill / 100) * moraleMultiplier;
+                
+                const placement = Math.max(1, Math.min(20, Math.round((100 - finalScore) / 5) + Math.floor(Math.random() * 5) - 2));
+
+                // Determine medal and prize
+                let medal = null;
+                let prize = 0;
+                let reputationChange = 0;
+                let moraleChange = 0;
+
+                if (placement === 1) {
+                    medal = 'gold';
+                    prize = competition.prize;
+                    reputationChange = 25;
+                    moraleChange = 15;
+                    this.medals.gold++;
+                    
+                    if (!this.storyFlags.firstWin) {
+                        this.storyFlags.firstWin = true;
+                        setTimeout(() => this.triggerStoryEvent('first-win'), 500);
+                    }
+                } else if (placement === 2) {
+                    medal = 'silver';
+                    prize = Math.floor(competition.prize * 0.5);
+                    reputationChange = 15;
+                    moraleChange = 8;
+                    this.medals.silver++;
+                } else if (placement === 3) {
+                    medal = 'bronze';
+                    prize = Math.floor(competition.prize * 0.25);
+                    reputationChange = 10;
+                    moraleChange = 5;
+                    this.medals.bronze++;
+                } else if (placement <= 6) {
+                    reputationChange = 5;
+                    moraleChange = 0;
+                } else if (placement <= 10) {
+                    reputationChange = -5;
+                    moraleChange = -5;
+                } else {
+                    reputationChange = -15;
+                    moraleChange = -10;
+                    
+                    if (!this.storyFlags.firstLoss && this.competitionHistory.length > 0) {
+                        this.storyFlags.firstLoss = true;
+                    }
+                }
+
+                // Update competition
+                competition.completed = true;
+                competition.placement = placement;
+                competition.medal = medal;
+
+                // Apply results
+                this.money += prize;
+                this.reputation = Math.max(0, Math.min(100, this.reputation + reputationChange));
+                this.teamMorale = Math.max(0, Math.min(100, this.teamMorale + moraleChange));
+
+                selectedChefs.forEach(chef => {
+                    chef.morale = Math.max(0, Math.min(100, chef.morale + moraleChange));
+                    chef.technical = Math.min(100, chef.technical + (placement <= 3 ? 3 : 1));
+                    chef.consistency = Math.min(100, chef.consistency + (placement <= 3 ? 2 : 1));
+                });
+
+                // Update goals
+                if (competition.tier === 'Local' && placement <= 3) {
+                    const localGoal = this.seasonGoals.find(g => g.type === 'local_wins');
+                    if (localGoal) localGoal.current++;
+                }
+
+                // Unlock higher tiers
+                if (this.medals.gold >= 1) {
+                    this.scheduledCompetitions.forEach(c => {
+                        if (c.tier === 'Regional') c.unlocked = true;
+                    });
+                }
+                if (this.medals.gold >= 3) {
+                    this.scheduledCompetitions.forEach(c => {
+                        if (c.tier === 'National') c.unlocked = true;
+                    });
+                }
+
+                // Record history
+                this.competitionHistory.push({
+                    competition: competition.name,
+                    placement: placement,
+                    medal: medal,
+                    prize: prize,
+                    year: this.year,
+                    month: this.month
+                });
+
+                // Show results
+                this.currentCompetition = {
+                    ...competition,
+                    selectedChefs: selectedChefs,
+                    results: {
+                        placement,
+                        medal,
+                        prize,
+                        reputationChange,
+                        moraleChange
+                    }
+                };
+
+                this.currentView = 'competition-results';
+                this.render();
+            }
+
+            generateChef(tier, hasBackstory = false) {
+                const tierData = {
+                    'Master': { skillMin: 90, skillMax: 100, salary: 8000, hours: 20, speed: 2.0 },
+                    'Expert': { skillMin: 70, skillMax: 89, salary: 4500, hours: 30, speed: 1.5 },
+                    'Skilled': { skillMin: 50, skillMax: 69, salary: 2500, hours: 40, speed: 1.0 },
+                    'Apprentice': { skillMin: 20, skillMax: 49, salary: 1200, hours: 50, speed: 0.7 }
+                };
+
+                const data = tierData[tier];
+                const name = `${FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)]}`;
+                
+                const chef = {
+                    id: Date.now() + Math.random(),
+                    name: name,
+                    tier: tier,
+                    age: 22 + Math.floor(Math.random() * 23),
+                    technical: data.skillMin + Math.floor(Math.random() * (data.skillMax - data.skillMin)),
+                    creativity: data.skillMin + Math.floor(Math.random() * (data.skillMax - data.skillMin)),
+                    speed: data.skillMin + Math.floor(Math.random() * (data.skillMax - data.skillMin)),
+                    consistency: data.skillMin + Math.floor(Math.random() * (data.skillMax - data.skillMin)),
+                    leadership: data.skillMin + Math.floor(Math.random() * (data.skillMax - data.skillMin)),
+                    ego: 1 + Math.floor(Math.random() * 10),
+                    patience: 1 + Math.floor(Math.random() * 10),
+                    ambition: 1 + Math.floor(Math.random() * 10),
+                    teamwork: 1 + Math.floor(Math.random() * 10),
+                    salary: data.salary,
+                    hoursPerWeek: data.hours,
+                    speedMultiplier: data.speed,
+                    specialization: ['Pastry', 'Meat', 'Seafood', 'Vegetarian', 'Plating', 'Sauces'][Math.floor(Math.random() * 6)],
+                    morale: 70,
+                    relationships: {},
+                    monthsEmployed: 0
+                };
+
+                if (hasBackstory) {
+                    chef.backstory = this.generateBackstory(chef);
+                }
+
+                return chef;
+            }
+
+            generateBackstory(chef) {
+                const backstories = [
+                    {
+                        text: `Left medical school to pursue culinary dreams. Family still disapproves.`,
+                        trait: 'Determined but conflicted',
+                        arc: 'family-redemption'
+                    },
+                    {
+                        text: `Grew up in poverty, cooking is their escape and passion.`,
+                        trait: 'Hungry for success',
+                        arc: 'rags-to-riches'
+                    },
+                    {
+                        text: `Former athlete whose career ended in injury. Found new purpose in cooking.`,
+                        trait: 'Competitive and disciplined',
+                        arc: 'second-chance'
+                    },
+                    {
+                        text: `Trained under a legendary chef who recently passed away.`,
+                        trait: 'Carries mentor\'s legacy',
+                        arc: 'honor-memory'
+                    },
+                    {
+                        text: `Prodigy from prestigious culinary family. Massive pressure to succeed.`,
+                        trait: 'Talented but burdened',
+                        arc: 'pressure-cooker'
+                    }
+                ];
+
+                return backstories[Math.floor(Math.random() * backstories.length)];
+            }
+
+            startGame(country, managerName, managerStyle) {
+                this.selectedCountry = country;
+                this.rivalCountry = COUNTRIES.find(c => c.rival === country.name);
+                
+                this.manager = {
+                    name: managerName,
+                    style: managerStyle,
+                    reputation: 30,
+                    age: 35,
+                    pressConferences: 0,
+                    decisions: []
+                };
+
+                // Generate rival manager
+                this.rivalManager = {
+                    name: `${FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)]} ${LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)]}`,
+                    country: this.rivalCountry,
+                    wins: 15,
+                    reputation: 75
+                };
+
+                // Starting chefs with backstories
+                const skilledChef = this.generateChef('Skilled', true);
+                const apprenticeChef = this.generateChef('Apprentice', true);
+                
+                this.chefs = [skilledChef, apprenticeChef];
+                
+                // Initialize relationships
+                this.chefs.forEach(chef1 => {
+                    this.chefs.forEach(chef2 => {
+                        if (chef1.id !== chef2.id) {
+                            chef1.relationships[chef2.id] = (chef1.teamwork + chef2.teamwork - 10) * 5;
+                        }
+                    });
+                });
+
+                // Set Season 1 goals
+                this.seasonGoals = [
+                    { description: 'Win 1 Local Competition', target: 1, current: 0, type: 'local_wins' },
+                    { description: 'Reach 60+ Reputation', target: 60, current: this.reputation, type: 'reputation' },
+                    { description: 'Develop 1 Chef to 70+ Skill', target: 70, current: 0, type: 'chef_development' }
+                ];
+
+                // Generate competition schedule
+                this.scheduledCompetitions = this.generateCompetitionSchedule();
+
+                // Welcome message
+                this.addInboxMessage(
+                    'Federation President',
+                    'Welcome to the National Team',
+                    `Dear ${managerName},\n\nCongratulations on your appointment as National Culinary Team Manager for ${country.name} ${country.flag}!\n\nThe board expects results, but understands this is a rebuilding phase. Your first year goals are modest - prove you can compete.\n\nYour first Local Championship is in 3 months. Use this time wisely.\n\nGood luck,\nPresident Martinez`,
+                    'federation',
+                    'normal'
+                );
+
+                this.gameStarted = true;
+                this.currentView = 'story-intro';
+                this.render();
+            }
+
+            addInboxMessage(from, subject, body, category, priority = 'normal') {
+                const message = {
+                    id: Date.now() + Math.random(),
+                    from: from,
+                    subject: subject,
+                    body: body,
+                    category: category, // 'press', 'chef', 'federation', 'rival', 'personal'
+                    priority: priority, // 'urgent', 'normal', 'low'
+                    read: false,
+                    month: this.month,
+                    year: this.year
+                };
+                this.inbox.unshift(message);
+                this.unreadMessages++;
+            }
+
+            triggerStoryEvent(eventType) {
+                const events = {
+                    'first-competition-prep': {
+                        title: 'First Competition Looms',
+                        text: `Your first Local Championship is next month. ${this.chefs[0].name} approaches you nervously.\n\n"Boss... I've never competed at this level before. What if I mess up? The whole country will be watching."\n\nHow do you respond?`,
+                        choices: [
+                            {
+                                text: 'Motivational speech (Boost morale)',
+                                effect: () => {
+                                    this.teamMorale += 10;
+                                    this.chefs.forEach(c => c.morale += 10);
+                                    this.addInboxMessage(
+                                        this.chefs[0].name,
+                                        'Thank You',
+                                        `Coach, your words meant everything. I won't let you down.\n\n- ${this.chefs[0].name}`,
+                                        'chef',
+                                        'normal'
+                                    );
+                                },
+                                result: 'Your words inspire the team. Morale increased!'
+                            },
+                            {
+                                text: 'Tough love (Build resilience)',
+                                effect: () => {
+                                    this.chefs[0].morale -= 5;
+                                    this.chefs[0].consistency += 3;
+                                },
+                                result: 'They look hurt, but determined. Consistency improved.'
+                            },
+                            {
+                                text: 'Share your own doubts (Build trust)',
+                                effect: () => {
+                                    this.chefs.forEach(c => {
+                                        c.morale += 5;
+                                        c.relationships[this.chefs.find(ch => ch.id !== c.id).id] += 10;
+                                    });
+                                },
+                                result: 'Your honesty brings the team closer together.'
+                            }
+                        ]
+                    },
+                    'rival-first-encounter': {
+                        title: 'Meeting the Rival',
+                        text: `At the competition venue, you encounter ${this.rivalManager.name}, legendary manager of ${this.rivalCountry.name} ${this.rivalCountry.flag}.\n\nThey eye you with amusement. "So you're ${this.selectedCountry.name}'s new hope? I've been dominating this circuit for 8 years. Don't take it personally when we crush you."\n\nThe press watches your interaction closely.`,
+                        choices: [
+                            {
+                                text: 'Stay silent and walk away (Professional)',
+                                effect: () => {
+                                    this.reputation += 2;
+                                },
+                                result: 'The press respects your composure. +2 Reputation'
+                            },
+                            {
+                                text: 'Fire back with confidence (Bold)',
+                                effect: () => {
+                                    this.storylines.rivalry.active = true;
+                                    this.storylines.rivalry.progress = 20;
+                                    this.addInboxMessage(
+                                        'Sports Illustrated',
+                                        'Interview Request',
+                                        `Your confrontation with ${this.rivalManager.name} has gone viral! We'd love to interview you about this rivalry.`,
+                                        'press',
+                                        'normal'
+                                    );
+                                },
+                                result: 'A rivalry is born! The media loves it.'
+                            },
+                            {
+                                text: 'Show respect (Humble)',
+                                effect: () => {
+                                    this.manager.reputation += 5;
+                                    this.reputation += 1;
+                                },
+                                result: 'Veterans appreciate your humility. Manager reputation +5'
+                            }
+                        ]
+                    },
+                    'first-win': {
+                        title: 'FIRST VICTORY!',
+                        text: `GOLD MEDAL! Your team has won their first competition!\n\n${this.chefs[0].name} is in tears. "We did it! WE DID IT!"\n\nThe locker room erupts in celebration. This is a moment you'll never forget.`,
+                        choices: [
+                            {
+                                text: 'Celebrate with the team',
+                                effect: () => {
+                                    this.teamMorale += 15;
+                                    this.storyFlags.firstWin = true;
+                                    this.addInboxMessage(
+                                        'Local News',
+                                        'Press Conference Request',
+                                        `The people want to hear from you! Please attend press conference.`,
+                                        'press',
+                                        'urgent'
+                                    );
+                                },
+                                result: 'An unforgettable moment. The team loves you!'
+                            },
+                            {
+                                text: 'Stay focused on next challenge',
+                                effect: () => {
+                                    this.teamMorale += 5;
+                                    this.chefs.forEach(c => c.technical += 2);
+                                },
+                                result: 'Your discipline keeps the team sharp. Skills improved.'
+                            }
+                        ]
+                    },
+                    'chef-personal-crisis': {
+                        title: 'Personal Crisis',
+                        text: `${this.chefs[1].name} hasn't shown up for practice in 3 days.\n\nYou finally track them down. They're struggling with something from their past: "${this.chefs[1].backstory?.text || 'I have personal issues to deal with.'}"\n\n"I can't focus on cooking right now. I need time..."`,
+                        choices: [
+                            {
+                                text: 'Grant them leave (1 month)',
+                                effect: () => {
+                                    this.chefs[1].morale = 0;
+                                    this.chefs[1].onLeave = true;
+                                    this.chefs[1].leaveMonths = 1;
+                                    setTimeout(() => {
+                                        this.chefs[1].morale = 90;
+                                        this.chefs[1].onLeave = false;
+                                        this.addInboxMessage(
+                                            this.chefs[1].name,
+                                            'I\'m Back',
+                                            `Coach, thank you for understanding. I'm ready to give you everything I have.`,
+                                            'chef',
+                                            'normal'
+                                        );
+                                    }, 100);
+                                },
+                                result: 'They\'re grateful but unavailable for now.'
+                            },
+                            {
+                                text: 'Push them to stay focused',
+                                effect: () => {
+                                    this.chefs[1].morale -= 20;
+                                    const quitChance = Math.random();
+                                    if (quitChance < 0.3) {
+                                        this.addInboxMessage(
+                                            this.chefs[1].name,
+                                            'Resignation',
+                                            `I can't do this anymore. I quit.`,
+                                            'chef',
+                                            'urgent'
+                                        );
+                                    }
+                                },
+                                result: 'They agree reluctantly, but morale tanks.'
+                            },
+                            {
+                                text: 'Offer support and counseling',
+                                effect: () => {
+                                    this.money -= 1000;
+                                    this.chefs[1].morale += 15;
+                                    this.chefs[1].loyalty = 100;
+                                },
+                                result: 'Costs $1,000 but they\'re deeply loyal now.'
+                            }
+                        ]
+                    }
+                };
+
+                if (events[eventType]) {
+                    this.activeStoryline = events[eventType];
+                    this.currentView = 'story-event';
+                    this.render();
+                }
+            }
+
+            handleStoryChoice(choice) {
+                if (choice.effect) {
+                    choice.effect();
+                }
+                
+                this.addInboxMessage(
+                    'Story Update',
+                    'Decision Made',
+                    choice.result,
+                    'personal',
+                    'normal'
+                );
+
+                this.activeStoryline = null;
+                this.currentView = 'dashboard';
+                this.render();
+            }
+
+            generateAvailableChefs() {
+                this.availableChefs = [
+                    this.generateChef('Skilled', true),
+                    this.generateChef('Skilled', true),
+                    this.generateChef('Apprentice', false),
+                    this.generateChef('Apprentice', false),
+                    this.generateChef('Apprentice', false)
+                ];
+            }
+
+            hireChef(chef) {
+                if (this.money < chef.salary * 4) {
+                    alert('Not enough money for first month salary!');
+                    return;
+                }
+
+                this.money -= chef.salary * 4;
+                this.chefs.push(chef);
+                
+                // Initialize relationships
+                this.chefs.forEach(existingChef => {
+                    if (existingChef.id !== chef.id) {
+                        chef.relationships[existingChef.id] = (chef.teamwork + existingChef.teamwork - 10) * 5;
+                        existingChef.relationships[chef.id] = chef.relationships[existingChef.id];
+                    }
+                });
+
+                this.availableChefs = this.availableChefs.filter(c => c.id !== chef.id);
+                
+                this.addInboxMessage(
+                    chef.name,
+                    'Thank You',
+                    `Coach, I won't let you down. I'm excited to represent ${this.selectedCountry.name}!`,
+                    'chef',
+                    'normal'
+                );
+
+                this.render();
+            }
+
+            advanceWeek() {
+                this.week++;
+                
+                // Update training programs
+                this.updateTrainingPrograms();
+                
+                // Update fundraising
+                this.updateFundraisingCampaigns();
+                
+                // Update chef leave
+                this.chefs.forEach(chef => {
+                    if (chef.onLeave && chef.leaveWeeks) {
+                        chef.leaveWeeks--;
+                        if (chef.leaveWeeks <= 0) {
+                            chef.onLeave = false;
+                            delete chef.leaveWeeks;
+                            this.addInboxMessage(
+                                chef.name,
+                                'Back to Work',
+                                `I'm fully recovered and ready to compete again!`,
+                                'chef',
+                                'normal'
+                            );
+                        }
+                    }
+                });
+                
+                if (this.week > 4) {
+                    this.advanceMonth();
+                    return;
+                }
+                
+                // Story triggers based on timeline
+                if (this.month === 3 && this.week === 1 && this.year === 1 && !this.storyFlags.rivalMet) {
+                    this.triggerStoryEvent('first-competition-prep');
+                }
+
+                this.render();
+            }
+
+            advanceMonth() {
+                this.month++;
+                this.week = 1;
+                
+                if (this.month > 12) {
+                    this.month = 1;
+                    this.year++;
+                    
+                    // Year-end summary
+                    this.addInboxMessage(
+                        'Federation President',
+                        `Year ${this.year - 1} Complete`,
+                        `Congratulations on completing Year ${this.year - 1}!\n\nGold Medals: ${this.medals.gold}\nSilver Medals: ${this.medals.silver}\nBronze Medals: ${this.medals.bronze}\n\nKeep pushing forward in Year ${this.year}!`,
+                        'federation',
+                        'normal'
+                    );
+                }
+
+                // Calculate finances
+                const avgSkill = this.chefs.reduce((sum, c) => {
+                    if (c.onLeave) return sum;
+                    return sum + (c.technical + c.creativity + c.speed + c.consistency + c.leadership) / 5;
+                }, 0) / (this.chefs.filter(c => !c.onLeave).length || 1);
+                
+                const moraleMultiplier = this.teamMorale / 100;
+                const revenue = (15000 + (avgSkill / 100) * 10000) * moraleMultiplier;
+                
+                const salaries = this.chefs.reduce((sum, c) => sum + (c.salary * 4), 0);
+                const rent = this.monthlyRent || 5000;
+                const expenses = salaries + rent + 1500 + (500 + Math.random() * 1500);
+
+                // Add passive income
+                const passive = this.passiveIncome || 0;
+                
+                this.money += revenue - expenses + passive;
+
+                // Update free chefs
+                this.chefs.forEach(chef => {
+                    if (chef.freeMonths) {
+                        chef.freeMonths--;
+                        if (chef.freeMonths <= 0) {
+                            delete chef.freeMonths;
+                            chef.salary = 1200;
+                            this.addInboxMessage(
+                                chef.name,
+                                'Contract Negotiation',
+                                `My trial period is over. I'd like to discuss a proper contract at $1,200/week.`,
+                                'chef',
+                                'normal'
+                            );
+                        }
+                    }
+                });
+
+                // Update relationships
+                this.chefs.forEach(chef1 => {
+                    this.chefs.forEach(chef2 => {
+                        if (chef1.id !== chef2.id && chef1.relationships[chef2.id] !== undefined) {
+                            const compatibility = (chef1.teamwork + chef2.teamwork - 10) / 2;
+                            const change = Math.floor(Math.random() * 5) - 2 + compatibility;
+                            chef1.relationships[chef2.id] = Math.max(-100, Math.min(100, chef1.relationships[chef2.id] + change));
+                        }
+                    });
+                });
+
+                // Age chefs
+                this.chefs.forEach(chef => {
+                    chef.monthsEmployed++;
+                    if (chef.monthsEmployed % 12 === 0) {
+                        chef.age++;
+                    }
+                });
+
+                // Update goals
+                this.seasonGoals.forEach(goal => {
+                    if (goal.type === 'reputation') {
+                        goal.current = this.reputation;
+                    } else if (goal.type === 'chef_development') {
+                        const maxChefSkill = Math.max(...this.chefs.map(c => 
+                            (c.technical + c.creativity + c.speed + c.consistency + c.leadership) / 5
+                        ));
+                        goal.current = Math.round(maxChefSkill);
+                    }
+                });
+
+                // Check for this month's competitions
+                const thisMonthComps = this.getThisMonthsCompetitions();
+                if (thisMonthComps.length > 0) {
+                    thisMonthComps.forEach(comp => {
+                        this.addInboxMessage(
+                            'Tournament Director',
+                            `${comp.name} This Month!`,
+                            `Your competition is happening this month!\n\nDon't forget to compete!`,
+                            'federation',
+                            'urgent'
+                        );
+                    });
+                }
+
+                // Random events (15% chance)
+                if (Math.random() < 0.15) {
+                    this.generateRandomEvent();
+                }
+
+                // Story progression
+                if (this.month === 4 && this.year === 1 && !this.storyFlags.rivalMet) {
+                    this.triggerStoryEvent('rival-first-encounter');
+                }
+
+                // Check for bankruptcy
+                if (this.money < -10000) {
+                    this.addInboxMessage(
+                        'Federation President',
+                        'URGENT: Financial Crisis',
+                        `Your team is in serious financial trouble. We're providing an emergency grant of $15,000, but this cannot happen again.`,
+                        'federation',
+                        'urgent'
+                    );
+                    this.money += 15000;
+                    this.reputation -= 15;
+                }
+
+                this.render();
+            }
+
+            generateRandomEvent() {
+                const eventTypes = Math.random();
+                
+                // 40% Positive, 30% Neutral, 20% Negative, 10% Chef Drama
+                if (eventTypes < 0.4) {
+                    this.generatePositiveEvent();
+                } else if (eventTypes < 0.7) {
+                    this.generateNeutralEvent();
+                } else if (eventTypes < 0.9) {
+                    this.generateNegativeEvent();
+                } else {
+                    this.generateChefDramaEvent();
+                }
+            }
+
+            generatePositiveEvent() {
+                const events = [
+                    {
+                        title: '⭐ Food Critic Visit',
+                        description: 'Renowned food critic Isabella Romano wants to feature your team in her column.',
+                        choices: [
+                            { 
+                                text: 'Welcome her warmly', 
+                                effect: () => { 
+                                    this.reputation += 8; 
+                                    this.teamMorale += 5;
+                                }, 
+                                result: '+8 Reputation, +5 Morale' 
+                            },
+                            { 
+                                text: 'Decline politely', 
+                                effect: () => { 
+                                    this.reputation += 2; 
+                                }, 
+                                result: '+2 Reputation for professionalism' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '💰 Sponsorship Offer',
+                        description: 'A major kitchen equipment brand wants to sponsor your team for $8,000.',
+                        choices: [
+                            { 
+                                text: 'Accept sponsorship', 
+                                effect: () => { 
+                                    this.money += 8000;
+                                    this.reputation += 3;
+                                }, 
+                                result: '+$8,000, +3 Reputation' 
+                            },
+                            { 
+                                text: 'Negotiate for more', 
+                                effect: () => { 
+                                    const success = Math.random() > 0.5;
+                                    if (success) {
+                                        this.money += 12000;
+                                        this.addInboxMessage('Sponsor', 'Deal Accepted', 'They agreed to $12,000!', 'personal', 'normal');
+                                    } else {
+                                        this.addInboxMessage('Sponsor', 'Deal Declined', 'They withdrew the offer.', 'personal', 'normal');
+                                    }
+                                }, 
+                                result: 'Risk/Reward: Could get $12,000 or nothing' 
+                            },
+                            { 
+                                text: 'Decline - maintain independence', 
+                                effect: () => {
+                                    this.teamMorale += 5;
+                                }, 
+                                result: '+5 Morale from team respect' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🎓 Talented Apprentice',
+                        description: 'A promising culinary school graduate wants to join your team for free as an apprentice.',
+                        choices: [
+                            { 
+                                text: 'Hire them immediately', 
+                                effect: () => { 
+                                    const newChef = this.generateChef('Apprentice', true);
+                                    newChef.salary = 0; // Free for 3 months
+                                    newChef.freeMonths = 3;
+                                    this.chefs.push(newChef);
+                                    this.chefs.forEach(existingChef => {
+                                        if (existingChef.id !== newChef.id) {
+                                            newChef.relationships[existingChef.id] = (newChef.teamwork + existingChef.teamwork - 10) * 5;
+                                            existingChef.relationships[newChef.id] = newChef.relationships[existingChef.id];
+                                        }
+                                    });
+                                }, 
+                                result: 'Free apprentice for 3 months!' 
+                            },
+                            { 
+                                text: 'Decline - team full', 
+                                effect: () => {}, 
+                                result: 'No change' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '💡 Chef Inspiration',
+                        description: `${this.chefs[0]?.name || 'Your chef'} had a breakthrough creative moment while experimenting!`,
+                        choices: [
+                            { 
+                                text: 'Encourage this creativity', 
+                                effect: () => { 
+                                    if (this.chefs[0]) {
+                                        this.chefs[0].creativity += 10;
+                                        this.chefs[0].morale += 10;
+                                    }
+                                }, 
+                                result: '+10 Creativity, +10 Morale' 
+                            },
+                            { 
+                                text: 'Keep them focused on basics', 
+                                effect: () => { 
+                                    if (this.chefs[0]) {
+                                        this.chefs[0].technical += 5;
+                                        this.chefs[0].morale -= 3;
+                                    }
+                                }, 
+                                result: '+5 Technical, -3 Morale' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '📺 Media Feature',
+                        description: 'National cooking show wants to feature your team in an episode.',
+                        choices: [
+                            { 
+                                text: 'Accept - great exposure', 
+                                effect: () => { 
+                                    this.reputation += 12;
+                                    this.money += 3000;
+                                }, 
+                                result: '+12 Reputation, +$3,000' 
+                            },
+                            { 
+                                text: 'Decline - stay focused', 
+                                effect: () => {
+                                    this.teamMorale += 8;
+                                }, 
+                                result: '+8 Morale from focus' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🎁 Anonymous Donation',
+                        description: 'Someone donated $5,000 to your team with a note: "Believe in your potential"',
+                        choices: [
+                            { 
+                                text: 'Accept with gratitude', 
+                                effect: () => { 
+                                    this.money += 5000;
+                                    this.teamMorale += 10;
+                                }, 
+                                result: '+$5,000, +10 Morale' 
+                            }
+                        ]
+                    }
+                ];
+
+                const event = events[Math.floor(Math.random() * events.length)];
+                this.activeStoryline = event;
+                this.currentView = 'story-event';
+            }
+
+            generateNeutralEvent() {
+                const events = [
+                    {
+                        title: '📰 Interview Request',
+                        description: 'Local newspaper wants to interview you about your coaching philosophy.',
+                        choices: [
+                            { 
+                                text: 'Give inspiring interview', 
+                                effect: () => { 
+                                    this.reputation += 5;
+                                    this.manager.reputation += 3;
+                                }, 
+                                result: '+5 Team Reputation, +3 Personal' 
+                            },
+                            { 
+                                text: 'Keep it brief', 
+                                effect: () => { 
+                                    this.reputation += 2;
+                                }, 
+                                result: '+2 Reputation' 
+                            },
+                            { 
+                                text: 'Decline interview', 
+                                effect: () => {}, 
+                                result: 'No change' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🎯 Exhibition Match',
+                        description: 'Invitation to non-competitive exhibition cooking showcase.',
+                        choices: [
+                            { 
+                                text: 'Participate - good practice', 
+                                effect: () => { 
+                                    this.chefs.forEach(c => {
+                                        c.technical += 2;
+                                        c.morale += 3;
+                                    });
+                                }, 
+                                result: '+2 Skills, +3 Morale all chefs' 
+                            },
+                            { 
+                                text: 'Skip it - rest instead', 
+                                effect: () => {
+                                    this.teamMorale += 5;
+                                }, 
+                                result: '+5 Team Morale' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '📚 Cookbook Publishing',
+                        description: 'Publisher offers to create a cookbook featuring your team\'s recipes.',
+                        choices: [
+                            { 
+                                text: 'Accept - $2,000 upfront', 
+                                effect: () => { 
+                                    this.money += 2000;
+                                    this.reputation += 5;
+                                }, 
+                                result: '+$2,000, +5 Reputation' 
+                            },
+                            { 
+                                text: 'Negotiate royalties', 
+                                effect: () => { 
+                                    // Passive income for 1 year
+                                    this.passiveIncome = (this.passiveIncome || 0) + 300;
+                                }, 
+                                result: '+$300/month for 12 months' 
+                            },
+                            { 
+                                text: 'Decline - protect recipes', 
+                                effect: () => {}, 
+                                result: 'No change' 
+                            }
+                        ]
+                    }
+                ];
+
+                const event = events[Math.floor(Math.random() * events.length)];
+                this.activeStoryline = event;
+                this.currentView = 'story-event';
+            }
+
+            generateNegativeEvent() {
+                const events = [
+                    {
+                        title: '⚠️ Equipment Breakdown',
+                        description: 'Your main commercial oven has broken down. It needs immediate repair.',
+                        choices: [
+                            { 
+                                text: 'Emergency repair - $3,000', 
+                                effect: () => { 
+                                    if (this.money >= 3000) {
+                                        this.money -= 3000;
+                                    } else {
+                                        this.teamMorale -= 10;
+                                        this.addInboxMessage('Maintenance', 'Loan Required', 'Had to take emergency loan!', 'personal', 'urgent');
+                                    }
+                                }, 
+                                result: '-$3,000 but quick fix' 
+                            },
+                            { 
+                                text: 'Cheap repair - $1,500', 
+                                effect: () => { 
+                                    this.money -= 1500;
+                                    this.chefs.forEach(c => c.speed -= 3);
+                                }, 
+                                result: '-$1,500 but slower equipment' 
+                            },
+                            { 
+                                text: 'Work around it', 
+                                effect: () => {
+                                    this.teamMorale -= 15;
+                                    this.chefs.forEach(c => c.consistency -= 5);
+                                }, 
+                                result: '-15 Morale, -5 Consistency' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🏥 Chef Injury',
+                        description: `${this.chefs[0]?.name || 'A chef'} injured their hand during practice. Minor but needs rest.`,
+                        choices: [
+                            { 
+                                text: 'Full rest - 2 weeks', 
+                                effect: () => { 
+                                    if (this.chefs[0]) {
+                                        this.chefs[0].onLeave = true;
+                                        this.chefs[0].leaveWeeks = 2;
+                                    }
+                                }, 
+                                result: 'Chef unavailable 2 weeks' 
+                            },
+                            { 
+                                text: 'Light duties - slower recovery', 
+                                effect: () => { 
+                                    if (this.chefs[0]) {
+                                        this.chefs[0].speed -= 5;
+                                        this.chefs[0].morale -= 5;
+                                    }
+                                }, 
+                                result: '-5 Speed, -5 Morale' 
+                            },
+                            { 
+                                text: 'Push through - risky', 
+                                effect: () => { 
+                                    const worsens = Math.random() < 0.4;
+                                    if (worsens && this.chefs[0]) {
+                                        this.chefs[0].onLeave = true;
+                                        this.chefs[0].leaveWeeks = 4;
+                                        this.addInboxMessage('Medical', 'Injury Worsened', 'Chef needs 4 weeks off!', 'personal', 'urgent');
+                                    }
+                                }, 
+                                result: '40% chance injury worsens' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🏢 Rent Increase',
+                        description: 'Your landlord is raising facility rent by 25%.',
+                        choices: [
+                            { 
+                                text: 'Accept increase', 
+                                effect: () => { 
+                                    this.monthlyRent = (this.monthlyRent || 5000) * 1.25;
+                                }, 
+                                result: '+25% monthly rent' 
+                            },
+                            { 
+                                text: 'Negotiate', 
+                                effect: () => { 
+                                    const success = Math.random() > 0.5;
+                                    if (success) {
+                                        this.monthlyRent = (this.monthlyRent || 5000) * 1.1;
+                                        this.addInboxMessage('Landlord', 'Negotiation Success', 'Only 10% increase!', 'personal', 'normal');
+                                    } else {
+                                        this.monthlyRent = (this.monthlyRent || 5000) * 1.25;
+                                    }
+                                }, 
+                                result: '50% chance of only 10% increase' 
+                            },
+                            { 
+                                text: 'Find new facility', 
+                                effect: () => { 
+                                    this.money -= 10000;
+                                    this.teamMorale -= 10;
+                                }, 
+                                result: '-$10,000 moving cost, -10 Morale' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '📉 Economic Downturn',
+                        description: 'Local economy is struggling. Restaurant revenue down.',
+                        choices: [
+                            { 
+                                text: 'Cut costs', 
+                                effect: () => { 
+                                    this.teamMorale -= 8;
+                                }, 
+                                result: '-8 Morale but survive' 
+                            },
+                            { 
+                                text: 'Maintain standards', 
+                                effect: () => { 
+                                    this.money -= 5000;
+                                    this.reputation += 3;
+                                }, 
+                                result: '-$5,000 but +3 Reputation' 
+                            }
+                        ]
+                    }
+                ];
+
+                const event = events[Math.floor(Math.random() * events.length)];
+                this.activeStoryline = event;
+                this.currentView = 'story-event';
+            }
+
+            generateChefDramaEvent() {
+                if (this.chefs.length < 2) {
+                    this.generateNeutralEvent();
+                    return;
+                }
+
+                const chef1 = this.chefs[Math.floor(Math.random() * this.chefs.length)];
+                const chef2 = this.chefs.find(c => c.id !== chef1.id);
+                const relationship = chef1.relationships[chef2.id] || 0;
+
+                const events = [
+                    {
+                        title: '💥 Kitchen Argument',
+                        description: `${chef1.name} and ${chef2.name} had a heated argument during practice. The tension is affecting the whole team.`,
+                        choices: [
+                            { 
+                                text: 'Mediate immediately', 
+                                effect: () => { 
+                                    chef1.relationships[chef2.id] = Math.max(-100, relationship - 10);
+                                    chef2.relationships[chef1.id] = Math.max(-100, relationship - 10);
+                                    this.teamMorale -= 5;
+                                }, 
+                                result: '-10 Relationship, -5 Team Morale' 
+                            },
+                            { 
+                                text: 'Let them work it out', 
+                                effect: () => { 
+                                    const success = Math.random() > 0.5;
+                                    if (success) {
+                                        chef1.relationships[chef2.id] = Math.min(100, relationship + 5);
+                                        chef2.relationships[chef1.id] = Math.min(100, relationship + 5);
+                                    } else {
+                                        chef1.relationships[chef2.id] = Math.max(-100, relationship - 20);
+                                        chef2.relationships[chef1.id] = Math.max(-100, relationship - 20);
+                                        this.teamMorale -= 10;
+                                    }
+                                }, 
+                                result: '50/50: Better or much worse' 
+                            },
+                            { 
+                                text: 'Separate them temporarily', 
+                                effect: () => { 
+                                    this.teamMorale -= 3;
+                                }, 
+                                result: '-3 Morale but stable' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '🌟 Credit Dispute',
+                        description: `${chef1.name} feels ${chef2.name} took credit for their dish idea. They want recognition.`,
+                        choices: [
+                            { 
+                                text: 'Side with ' + chef1.name, 
+                                effect: () => { 
+                                    chef1.morale += 10;
+                                    chef2.morale -= 10;
+                                    chef1.relationships[chef2.id] = Math.max(-100, relationship - 15);
+                                    chef2.relationships[chef1.id] = Math.max(-100, relationship - 15);
+                                }, 
+                                result: 'One happy, one angry' 
+                            },
+                            { 
+                                text: 'Side with ' + chef2.name, 
+                                effect: () => { 
+                                    chef2.morale += 10;
+                                    chef1.morale -= 10;
+                                    chef1.relationships[chef2.id] = Math.max(-100, relationship - 15);
+                                    chef2.relationships[chef1.id] = Math.max(-100, relationship - 15);
+                                }, 
+                                result: 'One happy, one angry' 
+                            },
+                            { 
+                                text: 'Credit both equally', 
+                                effect: () => { 
+                                    chef1.morale -= 3;
+                                    chef2.morale -= 3;
+                                }, 
+                                result: 'Both slightly unhappy' 
+                            },
+                            { 
+                                text: 'Investigate thoroughly', 
+                                effect: () => { 
+                                    this.teamMorale += 5;
+                                    this.manager.reputation += 2;
+                                }, 
+                                result: '+5 Morale, +2 Manager Rep' 
+                            }
+                        ]
+                    },
+                    {
+                        title: '💼 Poaching Attempt',
+                        description: `${this.rivalManager.name}'s team is trying to recruit ${chef1.name}. They're offering ${Math.floor(chef1.salary * 1.5)}/week.`,
+                        choices: [
+                            { 
+                                text: 'Match the offer', 
+                                effect: () => { 
+                                    this.money -= (chef1.salary * 0.5 * 16); // 4 months difference
+                                    chef1.salary = Math.floor(chef1.salary * 1.5);
+                                    chef1.morale += 15;
+                                    chef1.loyalty = 100;
+                                }, 
+                                result: '+50% salary but loyal' 
+                            },
+                            { 
+                                text: 'Appeal to loyalty', 
+                                effect: () => { 
+                                    const stays = Math.random() > (chef1.ambition / 15);
+                                    if (stays) {
+                                        chef1.morale += 10;
+                                        chef1.loyalty = 80;
+                                    } else {
+                                        this.chefs = this.chefs.filter(c => c.id !== chef1.id);
+                                        this.teamMorale -= 15;
+                                        this.addInboxMessage(chef1.name, 'Farewell', 'I had to take this opportunity...', 'chef', 'urgent');
+                                    }
+                                }, 
+                                result: 'Depends on ambition' 
+                            },
+                            { 
+                                text: 'Let them go', 
+                                effect: () => { 
+                                    this.chefs = this.chefs.filter(c => c.id !== chef1.id);
+                                    this.teamMorale -= 10;
+                                    this.reputation -= 5;
+                                }, 
+                                result: 'Lose chef, -10 Morale, -5 Rep' 
+                            }
+                        ]
+                    }
+                ];
+
+                const event = events[Math.floor(Math.random() * events.length)];
+                this.activeStoryline = event;
+                this.currentView = 'story-event';
+            }
+
+            render() {
+                const app = document.getElementById('app');
+                
+                if (!this.gameStarted) {
+                    app.innerHTML = this.renderWelcome();
+                } else if (this.currentView === 'story-intro') {
+                    app.innerHTML = this.renderStoryIntro();
+                } else if (this.currentView === 'story-event') {
+                    app.innerHTML = this.renderStoryEvent();
+                } else if (this.currentView === 'dashboard') {
+                    app.innerHTML = this.renderDashboard();
+                } else if (this.currentView === 'inbox') {
+                    app.innerHTML = this.renderInbox();
+                } else if (this.currentView === 'team') {
+                    app.innerHTML = this.renderTeam();
+                } else if (this.currentView === 'hire') {
+                    app.innerHTML = this.renderHiring();
+                } else if (this.currentView === 'competitions') {
+                    app.innerHTML = this.renderCompetitions();
+                } else if (this.currentView === 'compete') {
+                    app.innerHTML = this.renderCompete();
+                } else if (this.currentView === 'competition-results') {
+                    app.innerHTML = this.renderCompetitionResults();
+                } else if (this.currentView === 'training') {
+                    app.innerHTML = this.renderTraining();
+                } else if (this.currentView === 'fundraising') {
+                    app.innerHTML = this.renderFundraising();
+                } else if (this.currentView === 'press') {
+                    app.innerHTML = this.renderPressConference();
+                }
+            }
+
+            renderWelcome() {
+                return `
+                    <div class="min-h-screen flex items-center justify-center p-4">
+                        <div class="max-w-4xl w-full bg-slate-800 rounded-2xl shadow-2xl p-8">
+                            <h1 class="text-4xl font-bold text-center mb-2 bg-gradient-to-r from-orange-400 to-red-500 bg-clip-text text-transparent">
+                                🍽️ Culinary Nations Manager
+                            </h1>
+                            <p class="text-center text-slate-400 mb-8">Story Mode - Season 1</p>
+                            
+                            <div class="mb-8 bg-slate-700 rounded-xl p-6">
+                                <h2 class="text-xl font-semibold mb-4">The Underdog Story Begins...</h2>
+                                <p class="text-slate-300 leading-relaxed">
+                                    You've been appointed manager of your national culinary team. Your country hasn't won a major competition in decades. 
+                                    The press doubts you. Rivals mock you. But you have three years to prove them wrong.
+                                </p>
+                                <p class="text-slate-300 mt-4 leading-relaxed">
+                                    Build your team. Develop talent. Face rivalries. Make tough choices. Every decision shapes your story.
+                                </p>
+                            </div>
+
+                            <div id="country-selection">
+                                <h2 class="text-2xl font-semibold mb-4">Choose Your Nation</h2>
+                                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
+                                    ${COUNTRIES.map(country => `
+                                        <button onclick="game.selectCountry('${country.name}')" 
+                                                class="country-btn bg-gradient-to-br from-slate-700 to-slate-600 hover:from-orange-600 hover:to-red-600 p-4 rounded-xl transition transform hover:scale-105">
+                                            <div class="text-4xl mb-2">${country.flag}</div>
+                                            <div class="font-semibold">${country.name}</div>
+                                            <div class="text-xs text-slate-400">${country.specialty}</div>
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div id="manager-setup" style="display: none;">
+                                <h2 class="text-2xl font-semibold mb-4">Create Your Manager</h2>
+                                <div class="space-y-4 mb-6">
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Your Name</label>
+                                        <input type="text" id="manager-name" placeholder="Enter your name" 
+                                               class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 focus:outline-none focus:border-orange-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium mb-2">Management Style</label>
+                                        <select id="manager-style" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 focus:outline-none focus:border-orange-500">
+                                            <option value="motivator">Motivator - Boost team morale</option>
+                                            <option value="tactician">Tactician - Strategic decisions</option>
+                                            <option value="disciplinarian">Disciplinarian - High standards</option>
+                                            <option value="mentor">Mentor - Develop young talent</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button onclick="game.confirmManager()" 
+                                        class="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-xl font-semibold transition">
+                                    Begin Your Journey
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            selectCountry(countryName) {
+                const country = COUNTRIES.find(c => c.name === countryName);
+                this.selectedCountry = country;
+                
+                document.querySelectorAll('.country-btn').forEach(btn => {
+                    btn.classList.remove('ring-4', 'ring-orange-500');
+                });
+                event.target.closest('.country-btn').classList.add('ring-4', 'ring-orange-500');
+                
+                document.getElementById('country-selection').style.display = 'none';
+                document.getElementById('manager-setup').style.display = 'block';
+            }
+
+            confirmManager() {
+                const name = document.getElementById('manager-name').value || 'Coach';
+                const style = document.getElementById('manager-style').value;
+                
+                this.startGame(this.selectedCountry, name, style);
+            }
+
+            renderStoryIntro() {
+                return `
+                    <div class="min-h-screen flex items-center justify-center p-4">
+                        <div class="max-w-3xl w-full bg-slate-800 rounded-2xl shadow-2xl p-8 story-card">
+                            <div class="text-center mb-8">
+                                <div class="text-6xl mb-4">${this.selectedCountry.flag}</div>
+                                <h1 class="text-3xl font-bold mb-2">${this.selectedCountry.name} National Team</h1>
+                                <p class="text-slate-400">Year 1, Month 1</p>
+                            </div>
+
+                            <div class="bg-slate-700 rounded-xl p-6 mb-6">
+                                <h2 class="text-xl font-semibold mb-4">Your Starting Team</h2>
+                                ${this.chefs.map(chef => `
+                                    <div class="bg-slate-600 rounded-lg p-4 mb-4">
+                                        <div class="flex justify-between items-start mb-2">
+                                            <div>
+                                                <h3 class="font-semibold text-lg">${chef.name}</h3>
+                                                <p class="text-sm text-slate-400">${chef.tier} Chef - ${chef.specialization}</p>
+                                            </div>
+                                            <div class="text-right">
+                                                <div class="text-2xl font-bold text-orange-400">
+                                                    ${Math.round((chef.technical + chef.creativity + chef.speed + chef.consistency + chef.leadership) / 5)}
+                                                </div>
+                                                <div class="text-xs text-slate-400">Overall</div>
+                                            </div>
+                                        </div>
+                                        ${chef.backstory ? `
+                                            <div class="mt-3 pt-3 border-t border-slate-500">
+                                                <p class="text-sm text-slate-300 italic">"${chef.backstory.text}"</p>
+                                                <p class="text-xs text-orange-400 mt-1">Trait: ${chef.backstory.trait}</p>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <div class="bg-gradient-to-r from-orange-900/30 to-red-900/30 border border-orange-500/30 rounded-xl p-6 mb-6">
+                                <h3 class="font-semibold mb-2">Season 1 Goals</h3>
+                                <ul class="space-y-2">
+                                    ${this.seasonGoals.map(goal => `
+                                        <li class="flex items-center">
+                                            <span class="text-orange-400 mr-2">□</span>
+                                            ${goal.description}
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+
+                            <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                    class="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-xl font-semibold transition">
+                                Start Season 1
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderStoryEvent() {
+                if (!this.activeStoryline) return '';
+
+                return `
+                    <div class="min-h-screen flex items-center justify-center p-4">
+                        <div class="max-w-2xl w-full bg-slate-800 rounded-2xl shadow-2xl p-8 story-card">
+                            <div class="text-center mb-6">
+                                <div class="text-5xl mb-4">📖</div>
+                                <h2 class="text-2xl font-bold text-orange-400">${this.activeStoryline.title}</h2>
+                                <p class="text-slate-400 mt-2">Year ${this.year}, Month ${this.month}</p>
+                            </div>
+
+                            <div class="bg-slate-700 rounded-xl p-6 mb-6">
+                                <p class="text-slate-200 leading-relaxed whitespace-pre-line">${this.activeStoryline.text || this.activeStoryline.description}</p>
+                            </div>
+
+                            <div class="space-y-3">
+                                ${this.activeStoryline.choices.map((choice, idx) => `
+                                    <button onclick="game.handleStoryChoice(${JSON.stringify(choice).replace(/"/g, '&quot;')})" 
+                                            class="w-full bg-slate-700 hover:bg-slate-600 border-2 border-slate-600 hover:border-orange-500 p-4 rounded-xl text-left transition">
+                                        <div class="font-semibold mb-1">${choice.text}</div>
+                                        ${choice.result ? `<div class="text-sm text-slate-400">${choice.result}</div>` : ''}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderDashboard() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                                <!-- Main Stats -->
+                                <div class="lg:col-span-2 bg-slate-800 rounded-xl p-6">
+                                    <h2 class="text-2xl font-bold mb-4">Dashboard</h2>
+                                    
+                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                                        <div class="bg-slate-700 rounded-lg p-4">
+                                            <div class="text-3xl mb-2">💰</div>
+                                            <div class="text-2xl font-bold text-green-400">$${this.money.toLocaleString()}</div>
+                                            <div class="text-xs text-slate-400">Budget</div>
+                                        </div>
+                                        <div class="bg-slate-700 rounded-lg p-4">
+                                            <div class="text-3xl mb-2">⭐</div>
+                                            <div class="text-2xl font-bold text-yellow-400">${this.reputation}</div>
+                                            <div class="text-xs text-slate-400">Reputation</div>
+                                        </div>
+                                        <div class="bg-slate-700 rounded-lg p-4">
+                                            <div class="text-3xl mb-2">❤️</div>
+                                            <div class="text-2xl font-bold text-red-400">${this.teamMorale}</div>
+                                            <div class="text-xs text-slate-400">Team Morale</div>
+                                        </div>
+                                        <div class="bg-slate-700 rounded-lg p-4">
+                                            <div class="text-3xl mb-2">👥</div>
+                                            <div class="text-2xl font-bold text-blue-400">${this.chefs.length}</div>
+                                            <div class="text-xs text-slate-400">Chefs</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-lg p-4 mb-4">
+                                        <h3 class="font-semibold mb-3">Season 1 Progress</h3>
+                                        <div class="space-y-3">
+                                            ${this.seasonGoals.map(goal => {
+                                                const progress = Math.min(100, (goal.current / goal.target) * 100);
+                                                return `
+                                                    <div>
+                                                        <div class="flex justify-between text-sm mb-1">
+                                                            <span>${goal.description}</span>
+                                                            <span class="text-slate-400">${goal.current}/${goal.target}</span>
+                                                        </div>
+                                                        <div class="w-full bg-slate-600 rounded-full h-2">
+                                                            <div class="bg-gradient-to-r from-orange-500 to-red-500 h-2 rounded-full" style="width: ${progress}%"></div>
+                                                        </div>
+                                                    </div>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <button onclick="game.currentView = 'competitions'; game.render();" 
+                                                class="bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-lg font-semibold transition">
+                                            🏆 Competitions
+                                        </button>
+                                        <button onclick="game.currentView = 'training'; game.render();" 
+                                                class="bg-purple-600 hover:bg-purple-700 py-3 rounded-lg font-semibold transition">
+                                            📚 Training
+                                        </button>
+                                        <button onclick="game.currentView = 'team'; game.render();" 
+                                                class="bg-blue-600 hover:bg-blue-700 py-3 rounded-lg font-semibold transition">
+                                            👥 View Team
+                                        </button>
+                                        <button onclick="game.currentView = 'fundraising'; game.render();" 
+                                                class="bg-green-600 hover:bg-green-700 py-3 rounded-lg font-semibold transition">
+                                            💰 Fundraising
+                                        </button>
+                                        <button onclick="game.currentView = 'hire'; game.generateAvailableChefs(); game.render();" 
+                                                class="bg-cyan-600 hover:bg-cyan-700 py-3 rounded-lg font-semibold transition col-span-2">
+                                            ➕ Scout Chefs
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Sidebar -->
+                                <div class="space-y-6">
+                                    <!-- Inbox -->
+                                    <div class="bg-slate-800 rounded-xl p-6">
+                                        <div class="flex justify-between items-center mb-4">
+                                            <h3 class="font-semibold">Inbox</h3>
+                                            ${this.unreadMessages > 0 ? `
+                                                <span class="bg-red-500 text-white text-xs px-2 py-1 rounded-full message-new">
+                                                    ${this.unreadMessages}
+                                                </span>
+                                            ` : ''}
+                                        </div>
+                                        <div class="space-y-2">
+                                            ${this.inbox.slice(0, 3).map(msg => `
+                                                <div class="bg-slate-700 rounded-lg p-3 text-sm ${!msg.read ? 'border-l-4 border-orange-500' : ''}">
+                                                    <div class="font-semibold text-xs text-slate-400">${msg.from}</div>
+                                                    <div class="truncate">${msg.subject}</div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                        <button onclick="game.currentView = 'inbox'; game.render();" 
+                                                class="w-full mt-3 bg-slate-700 hover:bg-slate-600 py-2 rounded-lg text-sm transition">
+                                            View All Messages
+                                        </button>
+                                    </div>
+
+                                    <!-- Quick Actions -->
+                                    <div class="bg-slate-800 rounded-xl p-6">
+                                        <h3 class="font-semibold mb-4">Quick Actions</h3>
+                                        <div class="space-y-2">
+                                            <button onclick="game.advanceWeek();" 
+                                                    class="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-lg font-semibold transition">
+                                                ⏭️ Advance Week
+                                            </button>
+                                            <div class="text-center text-sm text-slate-400 mt-2">
+                                                Year ${this.year}, Month ${this.month}, Week ${this.week}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderHeader() {
+                return `
+                    <div class="bg-gradient-to-r from-slate-800 to-slate-700 rounded-xl p-6 mb-6 shadow-lg">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center">
+                            <div class="flex items-center space-x-4">
+                                <div class="text-5xl">${this.selectedCountry.flag}</div>
+                                <div>
+                                    <h1 class="text-3xl font-bold">${this.selectedCountry.name}</h1>
+                                    <p class="text-slate-400">${this.manager.name} - ${this.manager.style}</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 md:mt-0 flex space-x-4">
+                                <div class="text-center">
+                                    <div class="text-2xl">🥇</div>
+                                    <div class="font-bold">${this.medals.gold}</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl">🥈</div>
+                                    <div class="font-bold">${this.medals.silver}</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl">🥉</div>
+                                    <div class="font-bold">${this.medals.bronze}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderTeam() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Your Team</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    ${this.chefs.map(chef => {
+                                        const avgSkill = Math.round((chef.technical + chef.creativity + chef.speed + chef.consistency + chef.leadership) / 5);
+                                        return `
+                                            <div class="bg-slate-700 rounded-xl p-6">
+                                                <div class="flex justify-between items-start mb-4">
+                                                    <div>
+                                                        <h3 class="text-xl font-bold">${chef.name}</h3>
+                                                        <p class="text-slate-400">${chef.tier} Chef - Age ${chef.age}</p>
+                                                        <p class="text-sm text-orange-400">${chef.specialization}</p>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-3xl font-bold text-orange-400">${avgSkill}</div>
+                                                        <div class="text-xs text-slate-400">Overall</div>
+                                                    </div>
+                                                </div>
+
+                                                ${chef.backstory ? `
+                                                    <div class="bg-slate-600 rounded-lg p-3 mb-4">
+                                                        <p class="text-sm italic text-slate-300">"${chef.backstory.text}"</p>
+                                                        <p class="text-xs text-orange-400 mt-2">Trait: ${chef.backstory.trait}</p>
+                                                    </div>
+                                                ` : ''}
+
+                                                <div class="grid grid-cols-5 gap-2 mb-4">
+                                                    <div class="text-center">
+                                                        <div class="text-sm font-bold">${chef.technical}</div>
+                                                        <div class="text-xs text-slate-400">Tech</div>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-sm font-bold">${chef.creativity}</div>
+                                                        <div class="text-xs text-slate-400">Crea</div>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-sm font-bold">${chef.speed}</div>
+                                                        <div class="text-xs text-slate-400">Speed</div>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-sm font-bold">${chef.consistency}</div>
+                                                        <div class="text-xs text-slate-400">Cons</div>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-sm font-bold">${chef.leadership}</div>
+                                                        <div class="text-xs text-slate-400">Lead</div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex justify-between text-sm">
+                                                    <div>
+                                                        <span class="text-slate-400">Morale:</span> 
+                                                        <span class="font-bold ${chef.morale > 70 ? 'text-green-400' : chef.morale > 40 ? 'text-yellow-400' : 'text-red-400'}">
+                                                            ${chef.morale}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span class="text-slate-400">Salary:</span> 
+                                                        <span class="font-bold">${chef.salary.toLocaleString()}/week</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderHiring() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Scout Chefs</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    ${this.availableChefs.map(chef => {
+                                        const avgSkill = Math.round((chef.technical + chef.creativity + chef.speed + chef.consistency + chef.leadership) / 5);
+                                        const canAfford = this.money >= chef.salary * 4;
+                                        return `
+                                            <div class="bg-slate-700 rounded-xl p-6 ${!canAfford ? 'opacity-50' : ''}">
+                                                <div class="flex justify-between items-start mb-4">
+                                                    <div>
+                                                        <h3 class="text-lg font-bold">${chef.name}</h3>
+                                                        <p class="text-sm text-slate-400">${chef.tier} - Age ${chef.age}</p>
+                                                        <p class="text-xs text-orange-400">${chef.specialization}</p>
+                                                    </div>
+                                                    <div class="text-center">
+                                                        <div class="text-2xl font-bold text-orange-400">${avgSkill}</div>
+                                                        <div class="text-xs text-slate-400">Skill</div>
+                                                    </div>
+                                                </div>
+
+                                                ${chef.backstory ? `
+                                                    <div class="bg-slate-600 rounded-lg p-3 mb-4">
+                                                        <p class="text-xs italic">"${chef.backstory.text}"</p>
+                                                        <p class="text-xs text-orange-400 mt-1">${chef.backstory.trait}</p>
+                                                    </div>
+                                                ` : ''}
+
+                                                <div class="mb-4 text-sm">
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">Salary:</span>
+                                                        <span class="font-bold">$${chef.salary.toLocaleString()}/week</span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">First Month:</span>
+                                                        <span class="font-bold">$${(chef.salary * 4).toLocaleString()}</span>
+                                                    </div>
+                                                </div>
+
+                                                <button onclick="game.hireChef(${JSON.stringify(chef).replace(/"/g, '&quot;')})" 
+                                                        ${!canAfford ? 'disabled' : ''}
+                                                        class="w-full ${canAfford ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                                    ${canAfford ? 'Hire Chef' : 'Cannot Afford'}
+                                                </button>
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderInbox() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Inbox</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                <div class="space-y-4">
+                                    ${this.inbox.length === 0 ? `
+                                        <div class="text-center py-12 text-slate-400">
+                                            <div class="text-5xl mb-4">📭</div>
+                                            <p>No messages yet</p>
+                                        </div>
+                                    ` : this.inbox.map(msg => `
+                                        <div class="bg-slate-700 rounded-xl p-6 ${!msg.read ? 'border-l-4 border-orange-500' : ''}">
+                                            <div class="flex justify-between items-start mb-2">
+                                                <div>
+                                                    <div class="font-semibold">${msg.from}</div>
+                                                    <div class="text-sm text-slate-400">Year ${msg.year}, Month ${msg.month}</div>
+                                                </div>
+                                                <span class="text-xs px-2 py-1 rounded ${
+                                                    msg.priority === 'urgent' ? 'bg-red-500' : 
+                                                    msg.priority === 'normal' ? 'bg-blue-500' : 'bg-slate-600'
+                                                }">
+                                                    ${msg.category}
+                                                </span>
+                                            </div>
+                                            <h3 class="text-lg font-semibold mb-2">${msg.subject}</h3>
+                                            <p class="text-slate-300 whitespace-pre-line">${msg.body}</p>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderPressConference() {
+                // Placeholder for press conference feature
+                return `<div class="p-8 text-center">Press Conference Coming Soon!</div>`;
+            }
+
+            renderCompetitions() {
+                const upcomingComps = this.scheduledCompetitions
+                    .filter(c => !c.completed)
+                    .slice(0, 12);
+
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Competitions</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    ${upcomingComps.map(comp => {
+                                        const canRegister = !comp.registered && comp.unlocked && this.money >= comp.entryFee;
+                                        const isThisMonth = comp.year === this.year && comp.month === this.month;
+                                        
+                                        return `
+                                            <div class="bg-slate-700 rounded-xl p-6 ${isThisMonth ? 'ring-2 ring-orange-500' : ''} ${!comp.unlocked ? 'opacity-50' : ''}">
+                                                <div class="flex justify-between items-start mb-4">
+                                                    <div>
+                                                        <h3 class="text-lg font-bold">${comp.name}</h3>
+                                                        <p class="text-sm text-slate-400">Year ${comp.year}, Month ${comp.month}</p>
+                                                        <p class="text-xs text-orange-400">${comp.tier}</p>
+                                                    </div>
+                                                    ${comp.registered ? '<span class="text-2xl">✓</span>' : ''}
+                                                </div>
+
+                                                <div class="space-y-2 text-sm mb-4">
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">Entry Fee:</span>
+                                                        <span class="font-bold">$${comp.entryFee.toLocaleString()}</span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">Prize:</span>
+                                                        <span class="font-bold text-yellow-400">$${comp.prize.toLocaleString()}</span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">Chefs Required:</span>
+                                                        <span class="font-bold">${comp.chefsRequired}</span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span class="text-slate-400">Status:</span>
+                                                        <span class="font-bold ${comp.unlocked ? 'text-green-400' : 'text-red-400'}">
+                                                            ${comp.unlocked ? 'Unlocked' : 'Locked'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                ${isThisMonth && comp.registered ? `
+                                                    <button onclick="game.currentView = 'compete'; game.currentCompetition = ${JSON.stringify(comp).replace(/"/g, '&quot;')}; game.render();" 
+                                                            class="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-2 rounded-lg font-semibold transition">
+                                                        🏆 Compete Now!
+                                                    </button>
+                                                ` : comp.registered ? `
+                                                    <div class="w-full bg-green-600 py-2 rounded-lg text-center font-semibold">
+                                                        ✓ Registered
+                                                    </div>
+                                                ` : canRegister ? `
+                                                    <button onclick="game.registerForCompetition(${JSON.stringify(comp).replace(/"/g, '&quot;')}); game.render();" 
+                                                            class="w-full bg-blue-600 hover:bg-blue-700 py-2 rounded-lg font-semibold transition">
+                                                        Register
+                                                    </button>
+                                                ` : `
+                                                    <button disabled class="w-full bg-slate-600 py-2 rounded-lg font-semibold cursor-not-allowed">
+                                                        ${!comp.unlocked ? 'Locked' : 'Cannot Afford'}
+                                                    </button>
+                                                `}
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            renderCompete() {
+                const comp = this.currentCompetition;
+                if (!comp) return '<div>No competition selected</div>';
+
+                const availableChefs = this.chefs.filter(c => !c.onLeave);
+
+                const chefsHtml = availableChefs.map(chef => {
+                    const avgSkill = Math.round((chef.technical + chef.creativity + chef.speed + chef.consistency + chef.leadership) / 5);
+                    const moraleColor = chef.morale > 70 ? 'text-green-400' : (chef.morale > 40 ? 'text-yellow-400' : 'text-red-400');
+                    
+                    return '<div class="bg-slate-600 rounded-lg p-4 cursor-pointer hover:bg-slate-500 transition" ' +
+                           'onclick="this.classList.toggle(\'ring-2\'); this.classList.toggle(\'ring-orange-500\');" ' +
+                           'data-chef-id="' + chef.id + '">' +
+                               '<div class="flex justify-between items-center">' +
+                                   '<div>' +
+                                       '<div class="font-bold">' + chef.name + '</div>' +
+                                       '<div class="text-sm text-slate-400">' + chef.tier + ' - ' + chef.specialization + '</div>' +
+                                   '</div>' +
+                                   '<div class="text-center">' +
+                                       '<div class="text-2xl font-bold text-orange-400">' + avgSkill + '</div>' +
+                                       '<div class="text-xs text-slate-400">Skill</div>' +
+                                   '</div>' +
+                               '</div>' +
+                               '<div class="mt-2 text-sm">' +
+                                   '<span class="text-slate-400">Morale:</span>' +
+                                   '<span class="font-bold ' + moraleColor + '">' + chef.morale + '</span>' +
+                               '</div>' +
+                           '</div>';
+                }).join('');
+
+                return '<div class="min-h-screen p-4">' +
+                    '<div class="max-w-4xl mx-auto">' +
+                        '<div class="bg-slate-800 rounded-xl p-6">' +
+                            '<h2 class="text-2xl font-bold mb-6 text-center">🏆 ' + comp.name + '</h2>' +
+                            '<div class="bg-slate-700 rounded-xl p-6 mb-6">' +
+                                '<h3 class="font-semibold mb-4">Select ' + comp.chefsRequired + ' Chef' + (comp.chefsRequired > 1 ? 's' : '') + '</h3>' +
+                                '<div id="chef-selection" class="space-y-3">' + chefsHtml + '</div>' +
+                                '<button onclick="window.startCompetition' + comp.id.replace(/[^a-zA-Z0-9]/g, '') + '();" ' +
+                                        'class="w-full mt-6 bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-xl font-semibold transition">' +
+                                    'Start Competition' +
+                                '</button>' +
+                                '<button onclick="game.currentView = \'competitions\'; game.render();" ' +
+                                        'class="w-full mt-3 bg-slate-700 hover:bg-slate-600 py-2 rounded-lg transition">' +
+                                    'Cancel' +
+                                '</button>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<script>' +
+                    'window.startCompetition' + comp.id.replace(/[^a-zA-Z0-9]/g, '') + ' = function() {' +
+                        'const selected = document.querySelectorAll(\'#chef-selection [data-chef-id].ring-2\');' +
+                        'if (selected.length !== ' + comp.chefsRequired + ') {' +
+                            'alert(\'Select exactly ' + comp.chefsRequired + ' chef(s)!\');' +
+                            'return;' +
+                        '}' +
+                        'const chefIds = Array.from(selected).map(el => el.dataset.chefId);' +
+                        'const selectedChefs = game.chefs.filter(c => chefIds.includes(String(c.id)));' +
+                        'game.simulateCompetition(' + JSON.stringify(comp) + ', selectedChefs);' +
+                    '};' +
+                '</script>';
+            }
+
+            renderCompetitionResults() {
+                const comp = this.currentCompetition;
+                if (!comp) return '';
+
+                let medalEmoji = '🏅';
+                if (comp.results.medal === 'gold') medalEmoji = '🥇';
+                else if (comp.results.medal === 'silver') medalEmoji = '🥈';
+                else if (comp.results.medal === 'bronze') medalEmoji = '🥉';
+
+                let placementTitle = 'Tough Competition';
+                if (comp.results.placement === 1) placementTitle = '🎉 VICTORY!';
+                else if (comp.results.placement <= 3) placementTitle = 'Medal Finish!';
+                else if (comp.results.placement <= 6) placementTitle = 'Top 6';
+                else if (comp.results.placement <= 10) placementTitle = 'Top 10';
+
+                let medalSection = '';
+                if (comp.results.medal) {
+                    medalSection = '<div class="flex justify-between text-lg"><span>Medal:</span><span class="font-bold text-yellow-400">' + comp.results.medal.toUpperCase() + '</span></div>';
+                }
+
+                const repColor = comp.results.reputationChange > 0 ? 'text-green-400' : 'text-red-400';
+                const repSign = comp.results.reputationChange > 0 ? '+' : '';
+                
+                const moraleColor = comp.results.moraleChange > 0 ? 'text-green-400' : 'text-red-400';
+                const moraleSign = comp.results.moraleChange > 0 ? '+' : '';
+
+                const chefsHtml = comp.selectedChefs.map(chef => {
+                    const skillGain = comp.results.placement <= 3 ? 3 : 1;
+                    return '<div class="flex justify-between items-center"><span>' + chef.name + '</span><span class="text-sm text-green-400">+' + skillGain + ' Skill</span></div>';
+                }).join('');
+
+                return '<div class="min-h-screen flex items-center justify-center p-4">' +
+                    '<div class="max-w-2xl w-full bg-slate-800 rounded-2xl shadow-2xl p-8 story-card">' +
+                        '<div class="text-center mb-8">' +
+                            '<div class="text-8xl mb-4">' + medalEmoji + '</div>' +
+                            '<h2 class="text-4xl font-bold mb-2">' + placementTitle + '</h2>' +
+                            '<p class="text-xl text-slate-400">' + comp.name + '</p>' +
+                            '<p class="text-3xl font-bold mt-4">Placement: ' + comp.results.placement + '/20</p>' +
+                        '</div>' +
+                        '<div class="bg-slate-700 rounded-xl p-6 mb-6">' +
+                            '<h3 class="font-semibold mb-4">Results</h3>' +
+                            '<div class="space-y-3">' +
+                                medalSection +
+                                '<div class="flex justify-between text-lg"><span>Prize Money:</span><span class="font-bold text-green-400">$' + comp.results.prize.toLocaleString() + '</span></div>' +
+                                '<div class="flex justify-between"><span>Reputation:</span><span class="font-bold ' + repColor + '">' + repSign + comp.results.reputationChange + '</span></div>' +
+                                '<div class="flex justify-between"><span>Team Morale:</span><span class="font-bold ' + moraleColor + '">' + moraleSign + comp.results.moraleChange + '</span></div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-700 rounded-xl p-6 mb-6">' +
+                            '<h3 class="font-semibold mb-3">Competing Chefs</h3>' +
+                            '<div class="space-y-2">' + chefsHtml + '</div>' +
+                        '</div>' +
+                        '<button onclick="game.currentCompetition = null; game.currentView = \'dashboard\'; game.render();" class="w-full bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 py-3 rounded-xl font-semibold transition">Continue</button>' +
+                    '</div>' +
+                '</div>';
+            }
+
+            renderTraining() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Training Programs</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                ${this.trainingPrograms.length > 0 ? `
+                                    <div class="bg-slate-700 rounded-xl p-6 mb-6">
+                                        <h3 class="font-semibold mb-4">Active Programs</h3>
+                                        <div class="space-y-3">
+                                            ${this.trainingPrograms.map(program => `
+                                                <div class="bg-slate-600 rounded-lg p-4">
+                                                    <div class="flex justify-between items-center">
+                                                        <div>
+                                                            <div class="font-bold">${program.name}</div>
+                                                            <div class="text-sm text-slate-400">${program.description}</div>
+                                                        </div>
+                                                        <div class="text-right">
+                                                            <div class="text-xl font-bold text-orange-400">${program.weeksRemaining}</div>
+                                                            <div class="text-xs text-slate-400">weeks left</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">Individual Training</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Focus on one chef's skills</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Cost:</span>
+                                                <span class="font-bold">$2,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">4 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Benefit:</span>
+                                                <span class="font-bold text-green-400">+5 All Skills</span>
+                                            </div>
+                                        </div>
+                                        <select id="individual-chef" class="w-full bg-slate-600 rounded-lg px-3 py-2 mb-3">
+                                            ${this.chefs.map(chef => `
+                                                <option value="${chef.id}">${chef.name}</option>
+                                            `).join('')}
+                                        </select>
+                                        <button onclick="game.startIndividualTraining();" 
+                                                ${this.money < 2000 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 2000 ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 2000 ? 'Start Training' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">Team Building</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Improve team chemistry</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Cost:</span>
+                                                <span class="font-bold">$3,500</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">2 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Benefit:</span>
+                                                <span class="font-bold text-green-400">+15 Morale, +10 Relationships</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startTrainingProgram('team');" 
+                                                ${this.money < 3500 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 3500 ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 3500 ? 'Start Training' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">Intensive Boot Camp</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Rigorous skill development</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Cost:</span>
+                                                <span class="font-bold">$5,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">8 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Benefit:</span>
+                                                <span class="font-bold text-green-400">+10 All Skills</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Drawback:</span>
+                                                <span class="font-bold text-red-400">-5 Morale</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startTrainingProgram('intensive');" 
+                                                ${this.money < 5000 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 5000 ? 'bg-purple-600 hover:bg-purple-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 5000 ? 'Start Training' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">Specialty Course</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Master a specific cuisine</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Cost:</span>
+                                                <span class="font-bold">$3,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">6 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Benefit:</span>
+                                                <span class="font-bold text-green-400">+15 Technical & Creativity</span>
+                                            </div>
+                                        </div>
+                                        <select id="specialty-chef" class="w-full bg-slate-600 rounded-lg px-3 py-2 mb-3">
+                                            ${this.chefs.map(chef => `
+                                                <option value="${chef.id}">${chef.name}</option>
+                                            `).join('')}
+                                        </select>
+                                        <button onclick="game.startSpecialtyTraining();" 
+                                                ${this.money < 3000 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 3000 ? 'bg-orange-600 hover:bg-orange-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 3000 ? 'Start Training' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <script>
+                        window.startIndividualTraining = function() {
+                            const chefId = document.getElementById('individual-chef').value;
+                            const chef = game.chefs.find(c => c.id == chefId);
+                            game.startTrainingProgram('individual', chef);
+                        };
+
+                        window.startSpecialtyTraining = function() {
+                            const chefId = document.getElementById('specialty-chef').value;
+                            const chef = game.chefs.find(c => c.id == chefId);
+                            game.startTrainingProgram('specialty', chef);
+                        };
+                    </script>
+                `;
+            }
+
+            renderFundraising() {
+                return `
+                    <div class="min-h-screen p-4">
+                        <div class="max-w-7xl mx-auto">
+                            ${this.renderHeader()}
+                            
+                            <div class="bg-slate-800 rounded-xl p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h2 class="text-2xl font-bold">Fundraising</h2>
+                                    <button onclick="game.currentView = 'dashboard'; game.render();" 
+                                            class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg transition">
+                                        ← Back
+                                    </button>
+                                </div>
+
+                                ${this.fundraisingCampaigns.length > 0 ? `
+                                    <div class="bg-slate-700 rounded-xl p-6 mb-6">
+                                        <h3 class="font-semibold mb-4">Active Campaigns</h3>
+                                        <div class="space-y-3">
+                                            ${this.fundraisingCampaigns.map(campaign => `
+                                                <div class="bg-slate-600 rounded-lg p-4">
+                                                    <div class="flex justify-between items-center">
+                                                        <div>
+                                                            <div class="font-bold">${campaign.name}</div>
+                                                            <div class="text-sm text-slate-400">${campaign.description}</div>
+                                                            <div class="text-sm text-green-400 mt-1">Potential: $${campaign.potentialReturn.toLocaleString()}</div>
+                                                        </div>
+                                                        <div class="text-right">
+                                                            <div class="text-xl font-bold text-orange-400">${campaign.weeksRemaining}</div>
+                                                            <div class="text-xs text-slate-400">weeks left</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">💼 Sponsorship Drive</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Seek corporate sponsors</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Initial Cost:</span>
+                                                <span class="font-bold">$500</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">4 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Potential Return:</span>
+                                                <span class="font-bold text-green-400">$8,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Success Rate:</span>
+                                                <span class="font-bold text-yellow-400">70%</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startFundraising('sponsorship');" 
+                                                ${this.money < 500 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 500 ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 500 ? 'Start Campaign' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">🎭 Charity Gala</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Host fundraising event</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Initial Cost:</span>
+                                                <span class="font-bold">$2,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">8 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Potential Return:</span>
+                                                <span class="font-bold text-green-400">$15,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Success Rate:</span>
+                                                <span class="font-bold text-yellow-400">60%</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startFundraising('gala');" 
+                                                ${this.money < 2000 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 2000 ? 'bg-purple-600 hover:bg-purple-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 2000 ? 'Start Campaign' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">🌐 Crowdfunding</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Online fundraising campaign</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Initial Cost:</span>
+                                                <span class="font-bold">$100</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">6 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Potential Return:</span>
+                                                <span class="font-bold text-green-400">$5,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Success Rate:</span>
+                                                <span class="font-bold text-green-400">80%</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startFundraising('crowdfunding');" 
+                                                ${this.money < 100 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 100 ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 100 ? 'Start Campaign' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+
+                                    <div class="bg-slate-700 rounded-xl p-6">
+                                        <h3 class="text-xl font-bold mb-2">👕 Team Merchandise</h3>
+                                        <p class="text-sm text-slate-400 mb-4">Sell team branded items</p>
+                                        <div class="space-y-2 text-sm mb-4">
+                                            <div class="flex justify-between">
+                                                <span>Initial Cost:</span>
+                                                <span class="font-bold">$1,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Duration:</span>
+                                                <span class="font-bold">4 weeks</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Potential Return:</span>
+                                                <span class="font-bold text-green-400">$3,000</span>
+                                            </div>
+                                            <div class="flex justify-between">
+                                                <span>Success Rate:</span>
+                                                <span class="font-bold text-green-400">90%</span>
+                                            </div>
+                                        </div>
+                                        <button onclick="game.startFundraising('merchandise');" 
+                                                ${this.money < 1000 ? 'disabled' : ''}
+                                                class="w-full ${this.money >= 1000 ? 'bg-orange-600 hover:bg-orange-700' : 'bg-slate-600 cursor-not-allowed'} py-2 rounded-lg font-semibold transition">
+                                            ${this.money >= 1000 ? 'Start Campaign' : 'Cannot Afford'}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="mt-6 bg-gradient-to-r from-blue-900/30 to-purple-900/30 border border-blue-500/30 rounded-xl p-4">
+                                    <p class="text-sm text-slate-300">
+                                        💡 <strong>Tip:</strong> Higher reputation increases campaign success rates! Current reputation bonus: ${this.reputation > 60 ? '+20%' : 'None (reach 60+ reputation)'}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Initialize game
+        const game = new CulinaryManager();
+        
+        // Make functions globally accessible
+        window.game = game;
+        window.startCompetition = function() {
+            const selected = document.querySelectorAll('#chef-selection [data-chef-id].ring-2');
+            const comp = game.currentCompetition;
+            if (selected.length !== comp.chefsRequired) {
+                alert(`Select exactly ${comp.chefsRequired} chef(s)!`);
+                return;
+            }
+            const chefIds = Array.from(selected).map(el => el.dataset.chefId);
+            const selectedChefs = game.chefs.filter(c => chefIds.includes(String(c.id)));
+            game.simulateCompetition(comp, selectedChefs);
+        };
+        
+        game.render();
+    </script>
+</body>
+</html>
